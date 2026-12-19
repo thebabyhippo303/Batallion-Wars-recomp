@@ -49,3 +49,12 @@
 - The health and safety screen, the Kuju logo, the memory card prompt (an
   empty card: "create new file" written to `saves/G8WE01-A.raw`), and the
   title screen "PRESS START", at 60 FPS.
+- 23:12-23:25 the first mission, Combat Patrol, played live with the
+  keyboard: the opening scene in 3D at 60 FPS, then in control at the
+  game's 30 FPS in the training camp: the jump over the obstacles, the
+  target range cleared with lock-on fire (L to lock, A to fire; "Nice
+  shooting, Commander!"), a combat roll. The game's controls screen: L lock,
+  stick move, D-pad change view, R free aim, Z transfer, Y order, X wait /
+  follow, A fire, B jump / roll, C-stick select unit. Not reached yet: the
+  patrol's enemies (the next waypoint sits behind the camp's fences).
+- The performance overlay is on by default for `scripts/run.sh` starts too.
