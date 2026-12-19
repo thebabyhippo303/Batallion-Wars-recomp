@@ -9,14 +9,10 @@
   and renamed (`bw-gc`, `BW_*`, `scripts/bwdisc.py`), with that host's
   per-core lock (`69f0acf`). `lift/dgx.json` is still Dino Thunder's and is
   derived for this game next.
-- Function boundaries: dtk 1.9.1 `dol split` stopped on an overlap at
-  `0x80138820` (a tail jump into `0x80145958`, seeded from the lifter's own
-  discovery); with that seed its relocation pass asked for 103 GB at once and
-  was stopped by a memory cap. The boundaries come instead from the lifter's
-  discovery (`recomp discover --symbols-out`, 13,748 functions).
-- SDK names by code signature (`sig_name.py`) against Dino Thunder,
-  Falsebound Kingdom, Harvest Moon and Super Mario Sunshine: 552 named
-  (420 by signature, 74 by call graph, 58 by anchored similarity).
+- Function boundaries found (13,748 functions) and the SDK named by code
+  signature against the earlier GameCube ports (552 named). dtk 1.9.1's
+  `dol split` was not used: on this executable its relocation pass asked
+  for 103 GB at once and was stopped by a memory cap.
 - Direct GX profile (`lift/dgx.json`, `dgx_game.py`): GXBegin `80163548`
   (header store `801635F4`, vertex count in r30), `__GXData` at `r13-13176`,
   GX library `8015F8FC..8016777C`, proven word for word against Dino
