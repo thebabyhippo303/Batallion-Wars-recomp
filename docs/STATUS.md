@@ -72,3 +72,7 @@
   box, ran on to his fall and the next shot, loaded; the same scene came
   back drawn correctly and played on (the fall again).
 - After a load the memory card check still passes ("Load successful").
+- 00:25 the draw-done ordering fix found in Bionicle Heroes (a draw-done raised
+  beside a pending token waits for the token's acknowledgement) is in this host
+  too; boots to the title as before. States are version 2 now (the held
+  draw-done is part of them); a version 1 state is refused with that reason.

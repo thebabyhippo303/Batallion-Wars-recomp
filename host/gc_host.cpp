@@ -721,6 +721,9 @@ struct Machine {
     // renderer reports, at whatever emulated point that happens to be).
     bool det_sync = !(BENV("BW_DET_SYNC") && !std::strcmp(BENV("BW_DET_SYNC"), "0"));
     u32 det_fin_raised = 0;      // draw-done requests already raised to the game
+    // A draw-done reached in the same slice as a token waits until the game has acknowledged the token: the token
+    // handler writes PE 0x0A back as it read it, and a finish status raised beside it would be cleared unseen.
+    bool fin_after_token = false;
     double gpu_wait_s = 0;       // wall seconds the CPU thread waited for the renderer
     u64 efb_peeks = 0, efb_pokes = 0; // CPU reads / writes of the EFB window (0xC8000000) answered 0 / ignored
     u64 efb_peeks_served = 0;         // depth peeks answered from the renderer's snapshot
@@ -1754,15 +1757,21 @@ void pe_update_irq(Machine& m); // fwd
 // game cannot reuse vertex or texture memory the renderer still reads).
 void det_sync(Machine& m) {
     EopSession& e = m.eop;
+    if (m.fin_after_token && !(m.pe_ctrl & 0x4)) { // the token is acknowledged: now the draw-done
+        m.fin_after_token = false;
+        m.pe_ctrl |= 0x8;
+        pe_update_irq(m);
+    }
     if (e.fin_req == m.det_fin_raised && e.host_tokens.empty()) return;
     m.gpu_wait_s += e.wait_executed();
-    if (e.fin_req != m.det_fin_raised) {
-        m.det_fin_raised = e.fin_req;
-        m.pe_ctrl |= 0x8;
-    }
     for (; !e.host_tokens.empty(); e.host_tokens.pop_front()) {
         m.pe_token = u16(e.host_tokens.front().value);
         if (e.host_tokens.front().irq) m.pe_ctrl |= 0x4;
+    }
+    if (e.fin_req != m.det_fin_raised) {
+        m.det_fin_raised = e.fin_req;
+        if (m.pe_ctrl & 0x4) m.fin_after_token = true; // as the GPU would: the finish comes after the token's handler
+        else m.pe_ctrl |= 0x8;
     }
     pe_update_irq(m);
 }
@@ -3301,7 +3310,7 @@ void live_input(const SagasLivePad* pad) {
 // (GxShadow). The renderer's own caches are not part of it: a load resets its stream and hands it every register
 // again. The memory card is not part of it either: a load never takes a player's saves back.
 constexpr char kStateMagic[8] = {'B', 'W', 'S', 'T', 'A', 'T', 'E', '1'};
-constexpr u32 kStateVersion = 1;
+constexpr u32 kStateVersion = 2; // 2: the draw-done held behind a token
 std::atomic<bool> g_state_save{false}, g_state_load{false};
 std::string g_state_load_path; // empty: the newest state (set before g_state_load)
 bool g_pace_reset = false;     // guest time moved under the pacing and the overlay's counters
@@ -3395,7 +3404,7 @@ void state_fields(Machine& m, StateIO& io) {
     io.pod(m.bp_active); io.pod(m.bp_offset); io.pod(m.cp_active);
     io.pod(m.gp_linked); io.pod(m.pi_base); io.pod(m.pi_end); io.pod(m.pi_wptr); io.pod(m.pi_burst);
     io.pod(m.dl_bytes); io.pod(m.dl_lists);
-    io.pod(m.pe_token); io.pod(m.pe_ctrl);
+    io.pod(m.pe_token); io.pod(m.pe_ctrl); io.pod(m.fin_after_token);
     io.pod(m.dec_armed); io.pod(m.dec_pending); io.pod(m.dec_deadline); io.pod(m.tb_base); io.pod(m.slice_extra);
     io.pod(m.lc); io.pod(m.spr_store);
     io.pod(m.pads);
