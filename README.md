@@ -125,14 +125,16 @@ log.
 | `C` / `S` | X / Y | Wait / follow · give an order |
 | `D` | Z | Transfer to another unit |
 | `Q` / `W` | L / R | Lock on · free aim |
+| `I` `J` `K` `L` | C-stick | Select a unit (not yet checked in play) |
+| `T` `F` `G` `H` | D-pad | Change view (one press of `T` showed no change; not yet checked further) |
 | `Return` | Start | Pause / skip a scene shot |
 | `F5` / `F7` | — | Save state / load the newest state |
 | `F1` / `F3` / `F11` | — | Renderer menu / performance overlay / full screen |
 
-The D-pad (change view) and the C-stick (select a unit) are not verified on
-the keyboard: use a controller, or see the renderer's F1 → Controls. A
-controller works as player 1 through the renderer's SDL3 input; bind buttons
-in F1 → Controls.
+The first two columns are the port's key table (the launcher's
+**Controls**); the third is what the game's own controls screen says. A
+controller works as player 1 through the renderer's SDL3 input; bind
+buttons in F1 → Controls.
 
 ## Save states
 
