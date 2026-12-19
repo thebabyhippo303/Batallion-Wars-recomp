@@ -138,7 +138,7 @@ def status(settings):
         "disc": (disc_ok, disc_msg),
         "renderer": (eop is not None, renderer_name(eop) if eop else "Eye of Providence not installed (Set up)"),
         "host": (host.is_file(), "built" if host.is_file() else "not built (Set up)"),
-        "game": (core is not None, ("lifted: one core (main.dol and its battle modules)" if lift_optimization() == "O2"
+        "game": (core is not None, ("lifted: one core (main.dol)" if lift_optimization() == "O2"
                                     else f"lifted at -{lift_optimization() or 'O?'}, a slow build: remove work/ppc, then Set up"
                                     ) if core else
                  "an older lift: remove work/ppc, then Set up"

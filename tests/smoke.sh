@@ -7,8 +7,8 @@
 #
 #   tests/smoke.sh CORE.so DISC.iso EOP.so [FRAMES]
 #
-# The battle-effect REL modules lifted into the core are passed the way
-# scripts/run.sh passes them (from ../work/rel-images.txt, BW_WORK overrides).
+# REL modules lifted into the core, if any (none on this disc), are passed the
+# way scripts/run.sh passes them (from ../work/rel-images.txt, BW_WORK overrides).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
