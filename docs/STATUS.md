@@ -21,3 +21,13 @@
   (header store `801635F4`, vertex count in r30), `__GXData` at `r13-13176`,
   GX library `8015F8FC..8016777C`, proven word for word against Dino
   Thunder's (2003 SDK) although this disc's SDK is April-May 2004.
+- The first lift stopped on a reachable zero word at `801447C0`: the word
+  after `func_80144244`'s return, called by `bl` from `80145914`
+  (`li r3,1; bl`, an exit-style path beside `PPCHalt`). The linker stripped
+  that callee; on a GameCube the word raises an illegal-instruction
+  exception. The profile now names it as a known stop
+  (`"known_stops": ["801447C0:00000000"]`): the lift checks the word, ends
+  that path there and emits a trap, and stays strict everywhere else. The
+  option comes from `lift/kit07-known-stops.patch`, applied by
+  `scripts/patch_kit.sh` to a private copy of the pinned kit (the original
+  is never modified), as the OutRun 2006 port does.

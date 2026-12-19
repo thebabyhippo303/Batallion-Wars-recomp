@@ -34,6 +34,8 @@ if [ -z "${NIMBUS_LIFTER:-}" ] && [ "$(git -C "$LIFTER" rev-parse HEAD)" != "$KI
   git -C "$LIFTER" checkout -q "$KIT_COMMIT"
 fi
 "$LIFTER/nimbus-lift" --verify >/dev/null
+# the lift runs on a private copy of the pinned kit with this port's patch (scripts/patch_kit.sh)
+LIFTER="$("$REPO_ROOT/scripts/patch_kit.sh" "$LIFTER")"
 cp "$REPO_ROOT"/lift/*.json "$WORK/"
 OUT="$WORK/ppc"
 if [ -e "$OUT" ]; then
