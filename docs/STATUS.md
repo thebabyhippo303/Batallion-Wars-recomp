@@ -27,3 +27,16 @@
   option comes from `lift/kit07-known-stops.patch`, applied by
   `scripts/patch_kit.sh` to a private copy of the pinned kit (the original
   is never modified), as the OutRun 2006 port does.
+- First boot stopped loudly after 8 fields: "incomplete Direct GX draw at a
+  command boundary". The game records display lists while it runs (the
+  SDK's GXBeginDisplayList at `8020F248`, GXEndDisplayList at `8020F314`,
+  linked apart from the rest of the GX library): it turns the CP link off
+  (CP_CTRL bit 4), points the CPU FIFO at a buffer and writes a draw of 36
+  vertices with one 8-bit index per attribute. The host had no recording
+  path, so it took the writes for a live draw. Now, as on the console (and
+  as Nimbus 2.4's host does): while the link is off, the core's gather-pipe
+  stores reach the host and go into guest RAM at the PI FIFO write pointer
+  in 32-byte bursts; the PI FIFO is kept apart from the CP's, so
+  GXEndDisplayList reads the list's true size; playback is the renderer's
+  typed display-list call. `BW_TRACE_DL` prints each link change.
+- 23:10 first picture: the health and safety screen, 60 FPS.
