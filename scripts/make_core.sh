@@ -7,8 +7,8 @@
 #
 #   scripts/make_core.sh /path/to/game.iso
 #
-# One lift, one module: main.dol and the battle-effect REL modules (below). The
-# Direct GX profile (lift/dgx.json) comes from the lifter's dgx_game.py.
+# One lift, one module: main.dol (this game has no REL modules). The Direct GX
+# profile (lift/dgx.json) comes from the lifter's dgx_game.py.
 #
 # The core is compiled at -O2 (BW_OPT=O0..O3 overrides; the lifter's own
 # default is O0, a debugging build).
