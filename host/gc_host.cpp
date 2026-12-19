@@ -566,7 +566,7 @@ struct Machine {
     bool cp_active = false;
     // Display-list recording (GXBeginDisplayList): the CP link is off (CP_CTRL bit 4) and the CPU FIFO (PI)
     // points at the list's buffer, so the gather-pipe bytes go into guest RAM at the PI write pointer, as on the
-    // console (Nimbus 2.4's gather_write). The PI FIFO is kept apart from the CP's: while linked both describe
+    // console. The PI FIFO is kept apart from the CP's: while linked both describe
     // the same FIFO and the CP's model answers; while recording the PI's does.
     bool gp_linked = true;
     u32 pi_base = 0, pi_end = 0, pi_wptr = 0, pi_burst = 0;
@@ -1571,7 +1571,7 @@ void host_gx_lift(int mode) {
 // pending whole commands leave as records. Anything else would need a
 // FIFO byte path, which this port does not have: loud stop.
 // The CP link is off (a display list is recording): the bytes go into guest RAM at the PI FIFO write pointer,
-// in 32-byte bursts that wrap from the FIFO's end to its base (Nimbus 2.4's gather_write / gather_advance).
+// in 32-byte bursts that wrap from the FIFO's end to its base, as the console's processor interface does.
 void gp_record(Machine& m, u64 value, u8 size) {
     for (int i = int(size) - 1; i >= 0; --i) {
         const u32 a = (m.pi_wptr + m.pi_burst) & 0x01FFFFFFu;
