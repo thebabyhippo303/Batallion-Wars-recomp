@@ -1253,7 +1253,9 @@ void dsp_mail_from_cpu(Machine& m, u32 mail) {
                 // Mario Sunshine's jdsp[], 7,392 bytes); AX as Yu-Gi-Oh! The Falsebound
                 // Kingdom uploads it (0x1F20 bytes), as Harvest Moon: A Wonderful
                 // Life does (0x19E0 bytes) and as Power Rangers: Dino Thunder does
-                // (0x1EC0 bytes, AX library of Dec 2 2003: its command lists go through the same
+                // (0x1EC0 bytes, AX library of Dec 2 2003) and as this game does (0x1F00 bytes,
+                // AX library of Apr 5 2004; its parameter blocks checked from dumps, BW_TRACE_AXPB)
+                // (their command lists go through the same
                 // frame, which stops loudly on any command it does not know, and a
                 // voice that turns on the newer low-pass block stops it too).
                 // Anything else is a loud stop that names its fingerprint, never AX
@@ -1264,7 +1266,8 @@ void dsp_mail_from_cpu(Machine& m, u32 mail) {
                     for (u32 i = 0; i < n; ++i) h = (h ^ m.ram[a + i]) * 0x100000001b3ull;
                 const bool jaudio = n == 0x1CE0 && h == 0x598CD1528550A1E3ull;
                 const bool ax = (n == 0x1F20 && h == 0x78B0D72937588197ull) || (n == 0x19E0 && h == 0x22F550C4A656EDE8ull) ||
-                                (n == 0x1EC0 && h == 0xDF45D3DC67675988ull);
+                                (n == 0x1EC0 && h == 0xDF45D3DC67675988ull) ||
+                                (n == 0x1F00 && h == 0x7708BDFA41638A48ull);  // this game's (AX library Apr 5 2004)
                 std::fprintf(stderr, "bw-gc: DSP microcode %08x+%x fnv %016llx: %s\n", a, n, (unsigned long long)h,
                              jaudio ? "JAudio" : ax ? "AX" : "unrecognised");
                 if (!jaudio && !ax) m.loud_stop("unrecognised DSP microcode (its fnv above): no handler", n);

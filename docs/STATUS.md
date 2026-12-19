@@ -40,3 +40,13 @@
   GXEndDisplayList reads the list's true size; playback is the renderer's
   typed display-list call. `BW_TRACE_DL` prints each link change.
 - 23:10 first picture: the health and safety screen, 60 FPS.
+- 71 s in, the sound microcode stopped the run loudly: 0x1F00 bytes, fnv
+  `7708bdfa41638a48`, AX library of Apr 5 2004. Accepted by that
+  fingerprint only. Its parameter blocks, dumped (`BW_TRACE_AXPB`), are
+  0xF4 bytes like Dino Thunder's: next / current pointers at +0, the ITD
+  buffer at +0x38, the update data at +0x4E, so the frame's offsets hold
+  (it reads nothing past +0xBA). Not yet checked: a playing voice's format,
+  loop and pitch fields (every dumped voice was idle).
+- The health and safety screen, the Kuju logo, the memory card prompt (an
+  empty card: "create new file" written to `saves/G8WE01-A.raw`), and the
+  title screen "PRESS START", at 60 FPS.
