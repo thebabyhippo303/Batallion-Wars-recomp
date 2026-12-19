@@ -3,7 +3,7 @@
 A native static-recompilation port of **Battalion Wars** (GameCube, USA,
 `G8WE01`) built with the TNRP method: the game's PowerPC code is lifted
 ahead of time to C (**[Nimbus Lifter](https://github.com/thebabyhippo303/Nimbus-Lifter)
-Kit 07**) and compiled to a native module, and a GPL-3.0 host supplies guest
+commit `70c9e2c`**) and compiled to a native module, and a GPL-3.0 host supplies guest
 RAM, the Flipper device registers, timing and interrupts, pads, memory card,
 disc and the audio DSP's work. Graphics go only through
 **[Eye of Providence](https://github.com/thebabyhippo303/eye-of-providence)
@@ -73,7 +73,7 @@ sudo apt-get install build-essential git cmake ninja-build clang-20 python3 pyth
 ## Quick start
 
 ```sh
-# 1. Once: download Eye of Providence 0.1.4 (checksum pinned), build the host,
+# 1. Once: download Eye of Providence 0.1.5 (checksum pinned), build the host,
 #    unpack and check your disc, lift and compile the game (all into ../work).
 scripts/setup.sh "/path/to/your/Battalion Wars disc or archive"
 
@@ -89,9 +89,9 @@ scripts/desktop.py
 | Script | What it does |
 |---|---|
 | `scripts/setup.sh [DISC]` | Checks the tools, gets Eye of Providence, builds the host, stages your disc and lifts the game |
-| `scripts/build_eop.sh` | Downloads the Eye of Providence 0.1.4 release and checks its SHA-256 (`EOP_FROM_SOURCE=1` builds tag v0.1.4 instead) |
+| `scripts/build_eop.sh` | Downloads the Eye of Providence 0.1.5 release and checks its SHA-256 (`EOP_FROM_SOURCE=1` builds tag v0.1.5 instead) |
 | `scripts/build_host.sh` | Builds `build/bw-gc` |
-| `scripts/patch_kit.sh` · `scripts/make_core.sh DISC` | Makes a private patched copy of Kit 07 (the known-stops option, below), then lifts `main.dol` into one native core at `-O2` |
+| `scripts/make_core.sh DISC` | Lifts `main.dol` into one native core at `-O2` with the pinned Nimbus Lifter |
 | `scripts/run.sh [DISC] [options]` | Plays: checks the disc, builds what is missing, starts `bw-gc` with the core and the renderer |
 | `scripts/launcher.sh` | The GTK launcher |
 | `scripts/desktop.py` | A desktop entry with the disc's banner |
@@ -165,10 +165,10 @@ verified list, the stops met and how each was closed.
   against earlier ports of the same SDK; the GX library was proven word for
   word against Dino Thunder's (`dgx_game.py`, `lift/dgx.json`).
 - **A known stop.** The game's exit path calls a callee the linker stripped
-  (a zero word at `801447C0`). Kit 07 stops on it by design; a private copy
-  of the kit gets the `known_stops` profile option (`lift/kit07-known-stops.patch`,
-  applied by `scripts/patch_kit.sh`; the original kit is never modified), and
-  the lift names that one word.
+  (a zero word at `801447C0`). The lifter stops on such a word by design; the
+  lift profile names that one word in `known_stops`, an option of the pinned
+  Nimbus Lifter (`70c9e2c`), which checks the word and emits the console's own
+  stop there.
 - **Display lists recorded at run time.** While the game records a display
   list (`GXBeginDisplayList`), the CP link is off and the gather-pipe bytes
   go into guest RAM at the PI FIFO write pointer in 32-byte bursts, as on the
@@ -225,7 +225,7 @@ scripts/gate.sh                               # source rules (EoP required, no F
 |---|---|
 | `host/gc_host.cpp` | The host: DOL/disc loader, Flipper device model (CP/PE/VI/PI/MI/DSP+ARAM+AI/DI/SI/EXI/GP), timing and interrupts, the EoP session (Direct GX records, audio, pads, overlay numbers), memory card, IPL RTC/SRAM/font, save states |
 | `host/gc_ax.cpp` | The AX DSP microcode's frame work: command lists, voice decode (ADPCM/PCM), resampling, mixing, AI-DMA output |
-| `lift/` | The lift profile, the Direct GX descriptor and the known-stops patch for a private copy of Kit 07 |
+| `lift/` | The lift profile (with its known stop) and the Direct GX descriptor |
 | `launcher/launcher.py` | The GTK launcher (`--check` prints what is ready without a window) |
 | `scripts/` | Setup, play, launcher, desktop entry, renderer, host and core builds, disc check (`bwdisc.py`), source gate |
 | `third_party/hashi/` | Vendored Hashi components (MIT): `gc-dev` (DTK, memory card, SRAM) and `gc-cheats` |
@@ -261,15 +261,19 @@ then.
 
 ## Changes made to Eye of Providence
 
-None: this port uses the unmodified Eye of Providence **0.1.4** release
-(tag commit `c0dd6c3`), which `scripts/build_eop.sh` downloads and checks.
+None: this port uses the unmodified Eye of Providence **0.1.5** release
+(tag commit `2da1430`), which `scripts/build_eop.sh` downloads and checks.
+The play and measurements above were on 0.1.4. 0.1.5's one change, the
+CPU-written XFB, was made for the movie ports (Dino Thunder, Finding Nemo,
+Cars); this game's boot was checked on 0.1.5 off screen (2,279 frames, no
+flashed frame).
 
 ## License and provenance
 
 The host, scripts, launcher and documents are **GPL-3.0-only** (`LICENSE`).
 The vendored Hashi components keep their MIT notice
-(`third_party/hashi/LICENSE-MIT.txt`). Nimbus Lifter (pinned Kit 07 commit),
-Eye of Providence (0.1.4 release) and the game disc are not bundled and stay
+(`third_party/hashi/LICENSE-MIT.txt`). Nimbus Lifter (pinned commit `70c9e2c`),
+Eye of Providence (0.1.5 release) and the game disc are not bundled and stay
 under their own terms. The host started from the Power Rangers: Dino Thunder
 port, whose lineage goes back through Yu-Gi-Oh! The Falsebound Kingdom,
 Harvest Moon: A Wonderful Life and Super Mario Sunshine to Beyblade VForce;

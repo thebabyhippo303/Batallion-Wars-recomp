@@ -76,3 +76,5 @@
   beside a pending token waits for the token's acknowledgement) is in this host
   too; boots to the title as before. States are version 2 now (the held
   draw-done is part of them); a version 1 state is refused with that reason.
+- 2026-12-19 02:35 Eye of Providence 0.1.5 (tag commit `2da1430`, the CPU-written XFB) pinned in `scripts/build_eop.sh`. This game's boot checked on the published 0.1.5 library off screen: no flashed frame.
+- 2026-12-19 02:35 Lifter pin: the public Nimbus Lifter `70c9e2c` (known_stops is in it), replacing Kit 07 `c88fc71` plus this port's patch (`lift/kit07-known-stops.patch`, `scripts/patch_kit.sh`, both removed). Proven on Finding Nemo: relifted on the desktop with the unpatched `70c9e2c`, the core is byte-identical (`842b102c...`).

@@ -33,7 +33,7 @@ echo "== host"
 if [ $# -gt 0 ]; then
   echo "== disc"
   DISC="$(python3 -I "$ROOT/scripts/bwdisc.py" import "$1")"
-  echo "== lift (Nimbus Lifter Kit 07, pinned)"
+  echo "== lift (Nimbus Lifter 70c9e2c, pinned)"
   if ls "$WORK"/ppc/native/*.so >/dev/null 2>&1; then
     # an existing lift is kept only when it is what make_core.sh builds today
     OPT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("optimization", "?"))' "$WORK/ppc/result.json" 2>/dev/null || echo "?")"
