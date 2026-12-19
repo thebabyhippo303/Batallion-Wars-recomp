@@ -53,6 +53,12 @@ fi
 
 # (no --idle yet: this game's idle loop is found from a profile, then named here)
 # --rel-image: every battle-effect module at the address the game links it (written by make_core.sh)
+# The performance overlay is on by default, as the launcher sets it (launcher.py: the rows of
+# eop/user/performance.ini); a start from here writes the same rows when there are none yet.
+if [ ! -f "$WORK/eop/user/performance.ini" ]; then
+  mkdir -p "$WORK/eop/user"
+  printf '%s=1\n' fps speed maximum load frametime vi resolution > "$WORK/eop/user/performance.ini"
+fi
 REL_IMAGES=()
 [ -f "$WORK/rel-images.txt" ] && while read -r spec; do REL_IMAGES+=(--rel-image "$spec"); done < "$WORK/rel-images.txt"
 exec "$HOST" --core "$CORE" "${REL_IMAGES[@]}" \
