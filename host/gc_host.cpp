@@ -3492,7 +3492,8 @@ bool save_state(Machine& m) {
     char stamp[32];
     const time_t t = time(nullptr);
     std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", localtime(&t));
-    const std::string path = dir + "/G8WE01-" + stamp + "-f" + std::to_string(m.fields) + ".bwstate";
+    const std::string path = dir + "/" + std::string(m.module->game, strnlen(m.module->game, 6)) + "-" + stamp + "-f" +
+                             std::to_string(m.fields) + ".bwstate";
     const std::string tmp = path + ".part";
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f || std::fwrite(buf.data(), 1, buf.size(), f) != buf.size() || std::fclose(f) != 0 ||
