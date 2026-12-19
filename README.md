@@ -73,7 +73,7 @@ sudo apt-get install build-essential git cmake ninja-build clang-20 python3 pyth
 ## Quick start
 
 ```sh
-# 1. Once: download Eye of Providence 0.1.5 (checksum pinned), build the host,
+# 1. Once: download Eye of Providence 0.1.6 (checksum pinned), build the host,
 #    unpack and check your disc, lift and compile the game (all into ../work).
 scripts/setup.sh "/path/to/your/Battalion Wars disc or archive"
 
@@ -273,7 +273,7 @@ flashed frame).
 The host, scripts, launcher and documents are **GPL-3.0-only** (`LICENSE`).
 The vendored Hashi components are GPL-3.0, as upstream Hashi now is
 (`third_party/hashi/LICENSE`). Nimbus Lifter (pinned commit `70c9e2c`),
-Eye of Providence (0.1.5 release) and the game disc are not bundled and stay
+Eye of Providence (0.1.6 release) and the game disc are not bundled and stay
 under their own terms. The host started from the Power Rangers: Dino Thunder
 port, whose lineage goes back through Yu-Gi-Oh! The Falsebound Kingdom,
 Harvest Moon: A Wonderful Life and Super Mario Sunshine to Beyblade VForce;
