@@ -89,7 +89,7 @@ scripts/desktop.py
 | Script | What it does |
 |---|---|
 | `scripts/setup.sh [DISC]` | Checks the tools, gets Eye of Providence, builds the host, stages your disc and lifts the game |
-| `scripts/build_eop.sh` | Downloads the Eye of Providence 0.1.5 release and checks its SHA-256 (`EOP_FROM_SOURCE=1` builds tag v0.1.5 instead) |
+| `scripts/build_eop.sh` | Downloads the Eye of Providence 0.1.6 release and checks its SHA-256 (`EOP_FROM_SOURCE=1` builds tag v0.1.6 instead) |
 | `scripts/build_host.sh` | Builds `build/bw-gc` |
 | `scripts/make_core.sh DISC` | Lifts `main.dol` into one native core at `-O2` with the pinned Nimbus Lifter |
 | `scripts/run.sh [DISC] [options]` | Plays: checks the disc, builds what is missing, starts `bw-gc` with the core and the renderer |
@@ -261,8 +261,8 @@ then.
 
 ## Changes made to Eye of Providence
 
-None: this port uses the unmodified Eye of Providence **0.1.5** release
-(tag commit `2da1430`), which `scripts/build_eop.sh` downloads and checks.
+None: this port uses the unmodified Eye of Providence **0.1.6** release
+(tag commit `d5b8fdf`), which `scripts/build_eop.sh` downloads and checks. 0.1.6's one change, a texture copy sampled through a larger descriptor placed at its top-left, was made for the Budokai shadows; this game was not re-run on 0.1.6.
 The play and measurements above were on 0.1.4. 0.1.5's one change, the
 CPU-written XFB, was made for the movie ports (Dino Thunder, Finding Nemo,
 Cars); this game's boot was checked on 0.1.5 off screen (2,279 frames, no
