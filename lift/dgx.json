@@ -1,0 +1,17 @@
+{
+ "symbols": "/home/charles-ruble/Documents/NimbusLive/BattalionWars/work/intake/symbols.named.txt",
+ "GXLoadPosMtxImm": "801423E8",
+ "GXLoadTexMtxImm": "801424BC",
+ "GXLoadNrmMtxImm": "80142438",
+ "GXBegin": "8013EB10",
+ "GXBegin_sth": "8013EBBC",
+ "gxdata": [
+  2,
+  -31312
+ ],
+ "layout_checked": [],
+ "gx_lib": [
+  "8013B834",
+  "801430B8"
+ ]
+}
