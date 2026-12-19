@@ -58,3 +58,17 @@
   follow, A fire, B jump / roll, C-stick select unit. Not reached yet: the
   patrol's enemies (the next waypoint sits behind the camp's fences).
 - The performance overlay is on by default for `scripts/run.sh` starts too.
+- 23:36 first fight: on the patrol, past the trenches, the two Tundran
+  listening posts destroyed with lock-on fire.
+
+## Save states (2026-12-18 23:45 to 2026-12-19 00:02, CST)
+
+- F5 / F7 and the F1 menu's Save / Load, `--load-state FILE`. A state is
+  about 42 MB.
+- First test, on the health and safety screen: saved, moved on to the
+  Nintendo logo, loaded; the screen came back and the game went on from it
+  (the prompt, then the logo again), 60 FPS.
+- 3D test, in Combat Patrol's opening scene: saved with the general on his
+  box, ran on to his fall and the next shot, loaded; the same scene came
+  back drawn correctly and played on (the fall again).
+- After a load the memory card check still passes ("Load successful").

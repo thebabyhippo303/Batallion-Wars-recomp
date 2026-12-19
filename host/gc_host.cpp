@@ -36,6 +36,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <condition_variable>
 #include <deque>
 #include <dirent.h>
@@ -50,6 +51,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <thread>
+#include <type_traits>
 #include <unistd.h>
 #include <vector>
 
@@ -127,6 +129,8 @@ struct Options {
     int trace_dsp = 0;
     u64 status_every = 0; // print pc/PI state every N fields (0 = off)
     int trace_exi = 0;
+    std::string state_dir;  // save states (F5 / F7, the F1 menu); default <save-dir>/../states
+    std::string load_state; // start from this state (after the renderer is up)
 };
 
 Options parse_options(int argc, char** argv) {
@@ -158,6 +162,8 @@ Options parse_options(int argc, char** argv) {
         else if (a == "--trace-dsp") o.trace_dsp = std::atoi(need("--trace-dsp").c_str());
         else if (a == "--status-every") o.status_every = std::strtoull(need("--status-every").c_str(), nullptr, 10);
         else if (a == "--trace-exi") o.trace_exi = std::atoi(need("--trace-exi").c_str());
+        else if (a == "--state-dir") o.state_dir = need("--state-dir");
+        else if (a == "--load-state") o.load_state = need("--load-state");
         else if (a == "--help" || a == "-h") {
             std::printf(
                 "bw-gc --core MODULE.so --disc GAME.iso --eop LIBSAGAS.so [options]\n"
@@ -177,7 +183,9 @@ Options parse_options(int argc, char** argv) {
                 "  --trace-si N      log the first N serial (pad) transfers\n"
                 "  --trace-dsp N     log the first N DSP mailboxes\n"
                 "  --status-every N  print pc/interrupt state every N fields\n"
-                "  --trace-exi N     log the first N EXI transfers\n");
+                "  --trace-exi N     log the first N EXI transfers\n"
+                "  --state-dir DIR   save states (F5 saves, F7 loads the newest; default <save-dir>/../states)\n"
+                "  --load-state FILE start from a save state\n");
             std::exit(0);
         } else {
             die(std::string("unknown argument: ") + a);
@@ -207,6 +215,27 @@ struct SagasHostStats {
     unsigned long long field;
     int rec_segment;
 };
+// The head of the renderer's SagasControls (gx_session.h): the F1 menu's save / load requests. Only these leading
+// fields are used; the renderer owns the struct.
+struct SagasControlsHead {
+    volatile double speed;
+    volatile int paused;
+    volatile int save_request; // 1: save a state now
+    volatile int load_request; // 1: load load_path (empty: the newest)
+    char load_path[512];
+};
+// The GX register file as the renderer was last handed it (BP, CP, XF), kept from the typed stream so that a loaded
+// state can hand every register to the renderer again. ok[] marks the registers whose value is known.
+struct GxShadow {
+    u32 bp[256]{}, cp[256]{}, xf[0x1100]{};
+    u8 bp_ok[256]{}, cp_ok[256]{}, xf_ok[0x1100]{};
+    u32 bp_mask = 0xFFFFFFu; // BP 0xFE: the mask of the next BP write only
+};
+// BP registers whose write is an action, not state (the Direct GX producer's ngx_bp_action set): never replayed.
+inline bool bp_is_action(u32 r) {
+    return r == 0x44u || r == 0x45u || r == 0x46u || r == 0x47u || r == 0x48u || r == 0x52u || (r >= 0x60u && r <= 0x67u) ||
+           r == 0xFEu;
+}
 
 class EopSession {
   public:
@@ -235,6 +264,13 @@ class EopSession {
             dlsym(lib_, "sagas_gx_audio_push")); // may be absent in minimal builds; DTK then stays silent
         efb_peek_z_ = reinterpret_cast<int (*)(void*, unsigned, unsigned, unsigned*)>(
             dlsym(lib_, "sagas_gx_efb_peek_z")); // Eye of Providence 0.1.3 and later
+        // Save states: window hotkeys, the F1 menu's save / load requests, and the stream reset a load needs.
+        set_hotkey_ = reinterpret_cast<void (*)(void*, void (*)(void*, int, int), void*)>(
+            dlsym(lib_, "sagas_gx_graphics_set_hotkey"));
+        controls_ = reinterpret_cast<SagasControlsHead* (*)(void*)>(dlsym(lib_, "sagas_gx_graphics_controls"));
+        stream_reset_ = reinterpret_cast<void (*)(void*)>(dlsym(lib_, "sagas_gx_stream_reset"));
+        ram_ = ram;
+        ram_bytes_ = ram_bytes;
         gx_ = graphics_open_(ram, ram_bytes, output_dir.c_str(), "vulkan");
         if (!gx_) {
             std::fprintf(stderr, "bw-gc: Eye of Providence could not open a graphics session\n");
@@ -313,6 +349,46 @@ class EopSession {
     }
     // GXPeekZ: the renderer's latest depth snapshot at EFB (x, y); false when it has none.
     bool efb_peek_z(unsigned x, unsigned y, unsigned& z) { return efb_peek_z_ && gx_ && efb_peek_z_(gx_, x, y, &z) != 0; }
+
+    // ---- save states
+    GxShadow shadow; // kept by the stream tap, on the CPU thread
+    bool can_load_states() const { return stream_reset_ && gxapi_ && stream_; }
+    void set_hotkey(void (*cb)(void*, int, int), void* user) {
+        if (set_hotkey_ && gx_) set_hotkey_(gx_, cb, user);
+    }
+    SagasControlsHead* controls() { return controls_ && gx_ ? controls_(gx_) : nullptr; }
+    // After a load: the renderer drops its stream state, then gets every register the loaded shadow knows (CP, XF,
+    // then BP; BP actions never) as ordinary records in one batch. The tap sees them, so the shadow stays exact.
+    void reload_registers() {
+        sync();
+        stream_reset_(gx_);
+        gxapi_->invalidate(stream_);
+        const GxShadow sh = shadow;
+        for (u32 r = 0; r < 256; ++r)
+            if (sh.cp_ok[r]) {
+                tnrp::NimbusGxCmd* c = put(tnrp::kGxCp, 6u, 0u);
+                c->a = r;
+                c->b = sh.cp[r];
+            }
+        for (u32 a = 0; a < 0x1100u;) {
+            if (!sh.xf_ok[a]) { ++a; continue; }
+            u32 n = 0;
+            while (n < 16u && a + n < 0x1100u && sh.xf_ok[a + n]) ++n;
+            tnrp::NimbusGxCmd* c = put(tnrp::kGxXf, 5u + 4u * n, n);
+            c->a = a;
+            c->d = n;
+            std::memcpy(stream_->pay, &sh.xf[a], 4u * n);
+            stream_->pay += n;
+            a += n;
+        }
+        for (u32 r = 0; r < 256; ++r)
+            if (sh.bp_ok[r] && !bp_is_action(r)) {
+                tnrp::NimbusGxCmd* c = put(tnrp::kGxBp, 5u, 0u);
+                c->a = r;
+                c->b = sh.bp[r] & 0xFFFFFFu;
+            }
+        publish();
+    }
     void gx_draw(uint32_t op, uint32_t count, const uint8_t* verts, uint32_t bytes) {
         if (stream_) tnrp::host_gx_put_draw(stream_, op, count, verts, bytes);
     }
@@ -405,9 +481,71 @@ class EopSession {
     std::condition_variable sync_cv_;
     std::mutex token_mu_;
     std::vector<Token> tokens_;
-    static void tap_cb(void* user, uint64_t, const tnrp::NimbusGxCmd* cmds, uint32_t ncmds, const uint32_t*, uint32_t) {
+    // Append one record to the typed stream (the layout of EoP's ngx__put).
+    tnrp::NimbusGxCmd* put(uint16_t type, uint32_t size, uint32_t words) {
+        tnrp::NimbusGxStream* s = stream_;
+        if (s->cmd == s->cmd_end || uint64_t(s->pay_end - s->pay) < words) s->need(s, words);
+        tnrp::NimbusGxCmd* c = s->cmd++;
+        c->type = type;
+        c->flags = 0;
+        c->fifo_delta = s->delta + size;
+        c->e = uint64_t(s->pay - s->pay_begin);
+        s->delta = 0;
+        s->fifo_pos += size;
+        s->records++;
+        return c;
+    }
+    // The register file shadow, from each record as the renderer receives it.
+    void shadow_record(const tnrp::NimbusGxCmd& c, const uint32_t* words) {
+        GxShadow& sh = shadow;
+        switch (c.type) {
+        case tnrp::kGxBp: {
+            const u32 r = c.a & 0xFFu, v = c.b & 0xFFFFFFu;
+            if (r == 0xFEu) { sh.bp_mask = v; break; }
+            if (sh.bp_mask == 0xFFFFFFu) {
+                sh.bp[r] = v;
+                sh.bp_ok[r] = 1;
+            } else if (sh.bp_ok[r]) {
+                sh.bp[r] = (sh.bp[r] & ~sh.bp_mask) | (v & sh.bp_mask);
+            }
+            sh.bp_mask = 0xFFFFFFu;
+            break;
+        }
+        case tnrp::kGxCp:
+            sh.cp[c.a & 0xFFu] = c.b;
+            sh.cp_ok[c.a & 0xFFu] = 1;
+            break;
+        case tnrp::kGxXf:
+            for (u32 k = 0; k < c.d; ++k)
+                if (c.a + k < 0x1100u) {
+                    sh.xf[c.a + k] = words[c.e + k];
+                    sh.xf_ok[c.a + k] = 1;
+                }
+            break;
+        case tnrp::kGxXfIndexed: {
+            // XF load from a CP array (12..15 = A..D): index << 16 | (words - 1) << 12 | XF address.
+            const u32 arr = 12u + ((c.a >> 3) & 3u), w = c.b;
+            const u32 idx = w >> 16, n = ((w >> 12) & 0xFu) + 1u, addr = w & 0xFFFu;
+            const bool known = sh.cp_ok[0xA0u + arr] && sh.cp_ok[0xB0u + arr] && ram_;
+            const u32 src = (sh.cp[0xA0u + arr] & 0x01FFFFFFu) + idx * (sh.cp[0xB0u + arr] & 0xFFu);
+            for (u32 k = 0; k < n && addr + k < 0x1100u; ++k) {
+                const u32 off = src + 4u * k;
+                if (known && off + 4u <= ram_bytes_) {
+                    sh.xf[addr + k] = rd32be(ram_ + off);
+                    sh.xf_ok[addr + k] = 1;
+                } else {
+                    sh.xf_ok[addr + k] = 0;
+                }
+            }
+            break;
+        }
+        default: break;
+        }
+    }
+    static void tap_cb(void* user, uint64_t, const tnrp::NimbusGxCmd* cmds, uint32_t ncmds, const uint32_t* words, uint32_t) {
         EopSession* e = static_cast<EopSession*>(user);
         for (uint32_t i = 0; i < ncmds; ++i) {
+            e->shadow_record(cmds[i], words);
             switch (cmds[i].type) {
             case tnrp::kGxFifoBytes: ++e->tap_fifo_records; e->tap_fifo_bytes += cmds[i].a; break;
             case tnrp::kGxDraw: ++e->tap_draw_records; break;
@@ -446,6 +584,11 @@ class EopSession {
     void (*max_speed_)(void*, double) = nullptr;
     void (*audio_push_)(void*, int, const unsigned char*, unsigned, unsigned, unsigned, unsigned) = nullptr;
     int (*efb_peek_z_)(void*, unsigned, unsigned, unsigned*) = nullptr;
+    void (*set_hotkey_)(void*, void (*)(void*, int, int), void*) = nullptr;
+    SagasControlsHead* (*controls_)(void*) = nullptr;
+    void (*stream_reset_)(void*) = nullptr;
+    const uint8_t* ram_ = nullptr;
+    uint32_t ram_bytes_ = 0;
 };
 
 // ------------------------------------------------------------- machine
@@ -3152,6 +3295,279 @@ void live_input(const SagasLivePad* pad) {
     lp.r.store(pad->r);
 }
 
+// ---------------------------------------------------------- save states
+// A state is taken between two dispatches of the core, where the whole machine is the CPU registers, guest RAM, ARAM,
+// the devices below, the active core's Direct GX gather state and the GX register file the renderer was last handed
+// (GxShadow). The renderer's own caches are not part of it: a load resets its stream and hands it every register
+// again. The memory card is not part of it either: a load never takes a player's saves back.
+constexpr char kStateMagic[8] = {'B', 'W', 'S', 'T', 'A', 'T', 'E', '1'};
+constexpr u32 kStateVersion = 1;
+std::atomic<bool> g_state_save{false}, g_state_load{false};
+std::string g_state_load_path; // empty: the newest state (set before g_state_load)
+bool g_pace_reset = false;     // guest time moved under the pacing and the overlay's counters
+
+struct StateIO {
+    bool saving;
+    std::vector<u8>& buf;
+    size_t pos = 0;
+    bool ok = true;
+    void raw(void* p, size_t n) {
+        if (saving) {
+            const u8* q = static_cast<const u8*>(p);
+            buf.insert(buf.end(), q, q + n);
+        } else if (!ok || n > buf.size() - pos) {
+            ok = false;
+        } else {
+            std::memcpy(p, buf.data() + pos, n);
+            pos += n;
+        }
+    }
+    template <class T> void pod(T& v) {
+        static_assert(std::is_trivially_copyable<T>::value, "state fields are plain data");
+        raw(&v, sizeof v);
+    }
+    template <class T> void vec(std::vector<T>& v) {
+        u64 n = v.size();
+        pod(n);
+        if (!saving) {
+            if (!ok || n > (u64(1) << 28)) { ok = false; return; }
+            v.resize(size_t(n));
+        }
+        raw(v.data(), size_t(n) * sizeof(T));
+    }
+    template <class T> void deq(std::deque<T>& d) {
+        u64 n = d.size();
+        pod(n);
+        if (saving) {
+            for (T& x : d) pod(x);
+        } else {
+            if (!ok || n > (u64(1) << 20)) { ok = false; return; }
+            d.clear();
+            for (u64 i = 0; i < n && ok; ++i) {
+                T x{};
+                pod(x);
+                d.push_back(x);
+            }
+        }
+    }
+};
+
+// The lift a state belongs to: every core's function table (begin, limit per function) and module facts.
+u64 state_core_fingerprint(const Machine& m) {
+    u64 h = 0xCBF29CE484222325ull;
+    auto mix = [&](const void* p, size_t n) {
+        const u8* b = static_cast<const u8*>(p);
+        for (size_t i = 0; i < n; ++i) h = (h ^ b[i]) * 0x100000001B3ull;
+    };
+    for (const Core& c : m.cores) {
+        const NimbusModule* mod = c.module;
+        mix(&mod->entry, sizeof mod->entry);
+        mix(&mod->state_bytes, sizeof mod->state_bytes);
+        mix(&mod->function_count, sizeof mod->function_count);
+        mix(mod->functions, sizeof(NimbusCodeRange) * mod->function_count);
+        mix(&c.rel_id, sizeof c.rel_id);
+        mix(&c.rel_base, sizeof c.rel_base);
+    }
+    return h;
+}
+
+// Every field of the machine a state holds, in one order for saving and loading.
+void state_fields(Machine& m, StateIO& io) {
+    io.raw(&m.cpu, offsetof(NimbusCPU, external_read)); // registers up to the host's hooks and pointers
+    io.raw(m.ram, kRamSize);
+    u64 aram = m.aram.size();
+    io.pod(aram);
+    if (aram != m.aram.size()) { io.ok = false; return; }
+    io.raw(m.aram.data(), m.aram.size());
+
+    io.pod(m.now); io.pod(m.fields); io.pod(m.xfb_flips); io.pod(m.draws_at_present); io.pod(m.copies_at_present);
+    io.pod(m.idle_skipped); io.pod(m.scene_rel);
+    io.vec(m.events);
+    io.pod(m.pi_cause); io.pod(m.pi_mask);
+    io.vec(m.mmio);
+    io.pod(m.vi_started); io.pod(m.xfb_address); io.pod(m.vi_half_line);
+    io.pod(m.cp_base); io.pod(m.cp_end); io.pod(m.cp_wptr); io.pod(m.cp_rptr);
+    // cp_pos0 is a position in the renderer's stream, which only moves on: kept as its distance behind the stream.
+    tnrp::NimbusGxStream* s = m.eop.gx_stream();
+    u64 behind = io.saving ? s->fifo_pos - m.cp_pos0 : 0;
+    io.pod(behind);
+    if (!io.saving) m.cp_pos0 = s->fifo_pos - behind;
+    io.pod(m.bp_active); io.pod(m.bp_offset); io.pod(m.cp_active);
+    io.pod(m.gp_linked); io.pod(m.pi_base); io.pod(m.pi_end); io.pod(m.pi_wptr); io.pod(m.pi_burst);
+    io.pod(m.dl_bytes); io.pod(m.dl_lists);
+    io.pod(m.pe_token); io.pod(m.pe_ctrl);
+    io.pod(m.dec_armed); io.pod(m.dec_pending); io.pod(m.dec_deadline); io.pod(m.tb_base); io.pod(m.slice_extra);
+    io.pod(m.lc); io.pod(m.spr_store);
+    io.pod(m.pads);
+    io.pod(m.si_comcsr); io.pod(m.si_poll_reg); io.pod(m.si_sr); io.pod(m.si_poll_next_at);
+    io.pod(m.mc_cmd); io.pod(m.mc_pos); io.pod(m.mc_addr); io.pod(m.mc_buf); io.pod(m.mc_status);
+    io.pod(m.mc_irq_switch); io.pod(m.mc_irq_set); io.pod(m.exi_csr);
+    io.pod(m.ipl_pending); io.pod(m.ipl_pending_n); io.pod(m.ipl_cmd); io.pod(m.ipl_cmd_bytes); io.pod(m.ipl_cursor);
+    io.pod(m.sram);
+    io.pod(m.cpu_mailbox); io.deq(m.dsp_mail); io.pod(m.dsp_last_mail); io.pod(m.dspcr); io.pod(m.ucode);
+    io.pod(m.rom_param); io.pod(m.rom_ucode_addr); io.pod(m.rom_ucode_len); io.pod(m.ax_state); io.pod(m.ax_words);
+    io.pod(m.ax);
+    Machine::JAudio& j = m.jaudio;
+    io.pod(j.need); io.pod(j.halt_cmd); io.vec(j.cmd);
+    io.pod(j.voices); io.pod(j.voice_buf); io.pod(j.render_tables); io.pod(j.adpcm_filters); io.pod(j.fx_buf);
+    io.pod(j.sub_frames); io.pod(j.sub_frame); io.pod(j.mixer_level); io.pod(j.out_left); io.pod(j.out_right);
+    io.pod(j.frame); io.pod(j.commands); io.pod(j.sub_frames_done); io.pod(j.voices_ended); io.pod(j.voices_stopped);
+    io.pod(j.dec);
+    io.pod(m.aid_play); io.pod(m.aid_play_len); io.pod(m.ar_mm); io.pod(m.ar_ar); io.pod(m.ar_cnt);
+    io.pod(m.ar_info); io.pod(m.ar_mode); io.pod(m.ar_refresh); io.pod(m.aid_start); io.pod(m.aid_ctrl);
+    io.pod(m.aid_left); io.pod(m.ai_ctrl); io.pod(m.ai_scnt_base); io.pod(m.ai_it); io.pod(m.ai_count_base_cycles);
+    io.pod(m.ai_volume);
+    io.pod(m.dtk_stream); io.pod(m.dtk_stop_at_end); io.pod(m.dtk_pos); io.pod(m.dtk_start); io.pod(m.dtk_len);
+    io.pod(m.dtk_next_start); io.pod(m.dtk_next_len); io.pod(m.dtk_hist); io.pod(m.dtk_last_cycle); io.pod(m.dtk_frac);
+    io.pod(m.di_regs); io.pod(m.di_started);
+
+    // The active core's Direct GX gather state: bytes of commands and of an open draw not yet sent as records.
+    u64 active = m.active_core;
+    io.pod(active);
+    if (!io.saving) {
+        if (active >= m.cores.size() || !m.cores[active].has_gx) { io.ok = false; return; }
+        m.active_core = size_t(active);
+    }
+    Core& c = m.cores[m.active_core];
+    u32 n = *c.gp_n;
+    io.pod(n);
+    if (n > kGpBufBytes) { io.ok = false; return; }
+    io.raw(c.gp_buf, n);
+    if (!io.saving) *c.gp_n = n;
+    io.pod(*c.tail_n); io.pod(*c.draw_open); io.pod(*c.draw_raw); io.pod(*c.last_slot); io.pod(*c.tail_thread);
+    io.raw(c.scopes, sizeof(NgxSlot) * kNgxScopeSlots);
+    io.vec(m.gp_acc);
+
+    io.pod(m.eop.shadow);
+}
+
+std::string state_dir(const Machine& m) {
+    if (!m.opt.state_dir.empty()) return m.opt.state_dir;
+    return m.opt.save_dir + "/../states";
+}
+
+// The newest *.bwstate in the state folder ("" when there is none).
+std::string newest_state(const Machine& m) {
+    const std::string dir = state_dir(m);
+    std::string best;
+    time_t best_t = 0;
+    if (DIR* d = opendir(dir.c_str())) {
+        while (const dirent* e = readdir(d)) {
+            const std::string name = e->d_name;
+            if (name.size() < 9 || name.compare(name.size() - 8, 8, ".bwstate")) continue;
+            struct stat st{};
+            const std::string p = dir + "/" + name;
+            if (stat(p.c_str(), &st) == 0 && (best.empty() || st.st_mtime > best_t || (st.st_mtime == best_t && p > best))) {
+                best = p;
+                best_t = st.st_mtime;
+            }
+        }
+        closedir(d);
+    }
+    return best;
+}
+
+void ensure_dir(const std::string& path); // fwd
+void use_core_gx(Machine& m, size_t next); // fwd
+
+// Between dispatches: the renderer has executed every request published so far (gx_flush raised them).
+bool save_state(Machine& m) {
+    m.eop.sync();
+    std::vector<u8> buf;
+    buf.reserve(kRamSize + m.aram.size() + (1u << 20));
+    StateIO io{true, buf};
+    char magic[8];
+    std::memcpy(magic, kStateMagic, 8);
+    io.raw(magic, 8);
+    u32 version = kStateVersion;
+    io.pod(version);
+    char game[8]{};
+    std::memcpy(game, m.module->game, 8);
+    io.raw(game, 8);
+    u64 fp = state_core_fingerprint(m);
+    io.pod(fp);
+    state_fields(m, io);
+    const std::string dir = state_dir(m);
+    ensure_dir(dir);
+    char stamp[32];
+    const time_t t = time(nullptr);
+    std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", localtime(&t));
+    const std::string path = dir + "/G8WE01-" + stamp + "-f" + std::to_string(m.fields) + ".bwstate";
+    const std::string tmp = path + ".part";
+    FILE* f = std::fopen(tmp.c_str(), "wb");
+    if (!f || std::fwrite(buf.data(), 1, buf.size(), f) != buf.size() || std::fclose(f) != 0 ||
+        std::rename(tmp.c_str(), path.c_str()) != 0) {
+        std::fprintf(stderr, "bw-gc: save state FAILED: cannot write %s\n", path.c_str());
+        return false;
+    }
+    std::fprintf(stderr, "bw-gc: state saved at field %llu: %s (%zu bytes)\n", (unsigned long long)m.fields, path.c_str(),
+                 buf.size());
+    return true;
+}
+
+// A state from another game, lift or version is refused with a reason and the game goes on; a state that fails
+// part-way through (truncated file) is a loud stop, since the machine is then half loaded.
+bool load_state(Machine& m, std::string path) {
+    if (path.empty()) path = newest_state(m);
+    if (path.empty()) {
+        std::fprintf(stderr, "bw-gc: load state: no state in %s yet (F5 saves one)\n", state_dir(m).c_str());
+        return false;
+    }
+    if (!m.eop.can_load_states()) {
+        std::fprintf(stderr, "bw-gc: load state refused: this Eye of Providence has no stream reset\n");
+        return false;
+    }
+    std::vector<u8> buf;
+    if (FILE* f = std::fopen(path.c_str(), "rb")) {
+        std::fseek(f, 0, SEEK_END);
+        const long size = std::ftell(f);
+        std::fseek(f, 0, SEEK_SET);
+        buf.resize(size > 0 ? size_t(size) : 0);
+        const bool read_ok = std::fread(buf.data(), 1, buf.size(), f) == buf.size();
+        std::fclose(f);
+        if (!read_ok) buf.clear();
+    }
+    StateIO io{false, buf};
+    char magic[8]{}, game[8]{};
+    u32 version = 0;
+    u64 fp = 0;
+    io.raw(magic, 8);
+    io.pod(version);
+    io.raw(game, 8);
+    io.pod(fp);
+    const char* why = !io.ok || std::memcmp(magic, kStateMagic, 8) ? "not a Battalion Wars state"
+                      : version != kStateVersion                     ? "made by another state version"
+                      : std::memcmp(game, m.module->game, 6)         ? "made for another game"
+                      : fp != state_core_fingerprint(m)              ? "made with another lift of the game (states belong to one core)"
+                                                                     : nullptr;
+    if (why) {
+        std::fprintf(stderr, "bw-gc: load state refused (%s): %s\n", why, path.c_str());
+        return false;
+    }
+    m.eop.sync();
+    m.eop.wait_executed();
+    state_fields(m, io);
+    if (!io.ok || io.pos != buf.size()) m.loud_stop("save state truncated or malformed while loading", u32(io.pos));
+    m.module->restore(&m.cpu);
+    use_core_gx(m, m.active_core);
+    // The renderer's draw-done and token reports only count on; everything published so far has been raised.
+    m.eop.take_tokens();
+    m.eop.host_tokens.clear();
+    m.pe_finish_seen = m.eop.finish_done.load();
+    m.det_fin_raised = m.eop.fin_req;
+    m.eop.reload_registers();
+    g_pace_reset = true;
+    std::fprintf(stderr, "bw-gc: state loaded, field %llu: %s\n", (unsigned long long)m.fields, path.c_str());
+    return true;
+}
+
+// Window keys (renderer thread: only the request is recorded). F5 saves, F7 loads the newest state.
+void state_hotkey(void*, int key, int) {
+    constexpr int kF5 = 0x4000003E, kF7 = 0x40000040; // SDL keycodes
+    if (key == kF5) g_state_save = true;
+    if (key == kF7) g_state_load = true;
+}
+
 // --------------------------------------------------------------- setup
 void ensure_dir(const std::string& path) {
     if (path.empty()) return;
@@ -3706,6 +4122,7 @@ int main(int argc, char** argv) {
     if (!m.eop.open(opt.eop, m.ram, kRamSize, opt.eop_dir))
         die("Eye of Providence session failed to open (this port has no other renderer)");
     m.eop.set_input(live_input);
+    m.eop.set_hotkey(state_hotkey, nullptr); // F5 save state, F7 load the newest
 
     // Direct GX: every lifted core gets the renderer's typed stream and the
     // open-draw lift callback. No FIFO byte path exists in this host.
@@ -3724,6 +4141,8 @@ int main(int argc, char** argv) {
     m.schedule(EV_VI, kViHalfLineCycles);
     Placement placement = plan_placement();
     apply_placement(placement);
+    if (!opt.load_state.empty() && !load_state(m, opt.load_state))
+        die("--load-state: the state could not be loaded (see above)");
     const auto wall_start = std::chrono::steady_clock::now();
     u64 last_pc = 0;
     int same_pc_slices = 0;
@@ -3751,6 +4170,25 @@ int main(int argc, char** argv) {
                 m.stop_reason = "wall-clock limit";
                 break;
             }
+        }
+        // Save states, between two dispatches: F5 / F7 in the window, Save / Load in the F1 menu.
+        if (SagasControlsHead* ctl = m.eop.controls()) {
+            if (ctl->save_request) {
+                ctl->save_request = 0;
+                g_state_save = true;
+            }
+            if (ctl->load_request) {
+                ctl->load_request = 0;
+                g_state_load_path.assign(ctl->load_path, strnlen(ctl->load_path, sizeof ctl->load_path));
+                g_state_load = true;
+            }
+        }
+        if (g_state_save.exchange(false)) save_state(m);
+        if (g_state_load.exchange(false)) {
+            load_state(m, g_state_load_path);
+            g_state_load_path.clear();
+            last_pc = 0;
+            same_pc_slices = 0;
         }
         fire_events(m);
         if (m.quit) break;
@@ -3865,6 +4303,10 @@ int main(int argc, char** argv) {
             // instead of being run off at full speed.
             static auto pace_wall = wall_start;
             static u64 pace_now = 0;
+            if (g_pace_reset) { // a loaded state moved guest time
+                pace_wall = std::chrono::steady_clock::now();
+                pace_now = m.now;
+            }
             auto wall = std::chrono::steady_clock::now() - pace_wall;
             auto guest = std::chrono::milliseconds(u64((m.now - pace_now) * 1000 / kCpuHz));
             if (wall > guest + std::chrono::milliseconds(100)) {
@@ -3882,6 +4324,10 @@ int main(int argc, char** argv) {
             static auto last_t = wall_start;
             static u64 last_now = 0, last_fields = 0, last_flips = 0, last_skip = 0;
             static double last_slept = 0, last_gpu_wait = 0;
+            if (g_pace_reset) { // a loaded state moved guest time and the counters
+                last_now = m.now; last_fields = m.fields; last_flips = m.xfb_flips; last_skip = m.idle_skipped;
+                g_pace_reset = false;
+            }
             const auto t = std::chrono::steady_clock::now();
             const double dt = std::chrono::duration<double>(t - last_t).count();
             if (dt >= 1.0) {
