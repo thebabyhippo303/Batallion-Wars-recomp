@@ -6,13 +6,13 @@
 
 `build.py` checks the game ID and `main.dol` before it uses a disc.
 
-## Finished programs, version 0.1.1
+## Finished programs, version 0.1.2
 
 | System | File | SHA-256 |
 | :--- | :--- | :--- |
-| Linux x86-64 | `battalion-wars-g8we01-linux-x86_64.run` | `5646a33f6e3f8589a43e922f51315126627a3f84dc3b6108b6bae8530744d5a6` |
-| Windows x64 | `battalion-wars-g8we01-windows-x86_64.exe` | `7cc2d17adee1e6b7d0c6d854afcb9830207cfaf5534e0226584946f1fd47a6ea` |
-| Android arm64 | `battalion-wars-g8we01-android-arm64.apk` | `cfe9172144f31d05aa481b8ee2d0d632d4ef709d719afe0b59bc7c89377cd46c` |
+| Linux x86-64 | `battalion-wars-g8we01-linux-x86_64.run` | `6dbfc648bb5f3ce552eee91ccd32ff58116ed4dc76e8c725aabdc69cb1f1d19f` |
+| Windows x64 | `battalion-wars-g8we01-windows-x86_64.exe` | `4ebf2693c9f5d01fe2327e7b22d855deb588a8ceb783cdacaf7138d4b97917d1` |
+| Android arm64 | `battalion-wars-g8we01-android-arm64.apk` | `4e9eca42e065e08442e3b294dd2102129173700d0e575160baa781a85855f991` |
 
 These record how the programs were made. They don't say how far the game has been played.
 
