@@ -51,7 +51,7 @@ Download the standalone launcher for your platform, open it, pick your legally d
 
 | Platform | Download (`v0.1.1`) | Size | How to run |
 | :--- | :--- | ---: | :--- |
-| **Linux x86-64** | [`battalion-wars-g8we01-linux-x86_64.run`](https://github.com/thebabyhippo303/Batallion-Wars-recomp/releases/download/v0.1.1/battalion-wars-g8we01-linux-x86_64.run) | 91.1 MiB | `chmod +x battalion-wars-g8we01-linux-x86_64.run && ./battalion-wars-g8we01-linux-x86_64.run` |
+| **Linux x86-64** | [`battalion-wars-g8we01-linux-x86_64.run`](https://github.com/thebabyhippo303/Batallion-Wars-recomp/releases/download/v0.1.1/battalion-wars-g8we01-linux-x86_64.run) | 152.0 MiB | `chmod +x battalion-wars-g8we01-linux-x86_64.run && ./battalion-wars-g8we01-linux-x86_64.run` |
 | **Windows x64** | [`battalion-wars-g8we01-windows-x86_64.exe`](https://github.com/thebabyhippo303/Batallion-Wars-recomp/releases/download/v0.1.1/battalion-wars-g8we01-windows-x86_64.exe) | 119.2 MiB | Double-click to launch |
 | **Android arm64** | [`battalion-wars-g8we01-android-arm64.apk`](https://github.com/thebabyhippo303/Batallion-Wars-recomp/releases/download/v0.1.1/battalion-wars-g8we01-android-arm64.apk) | 128.7 MiB | Install APK, choose your disc, and tap **Play** |
 | **Checksums** | [`SHA256SUMS`](https://github.com/thebabyhippo303/Batallion-Wars-recomp/releases/download/v0.1.1/SHA256SUMS) | — | Verify download integrity |
