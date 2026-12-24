@@ -63,7 +63,7 @@ Download the standalone launcher for your platform, open it, pick your legally d
 ## What's in `v0.1.0`
 
 - **Three platforms out of the box:** standalone packages for **Linux x86-64**, **Windows x64**, and **Android arm64**.
-- **Measured performance:** **90 FPS mean (53 FPS 1% low)** in 3D battlefield gameplay and **240+ FPS** in menus on integrated Intel Arc graphics.
+- **Measured performance:** **60–90 FPS at 4K** on integrated Intel Arc graphics (**90 FPS mean** in 3D gameplay, **240+ FPS** in menus) and **35–45 FPS at 1080p** on Retroid Pocket 5.
 - **Vulkan rendering (1×–6×):** Powered by [Eye of Providence `v0.1.21`](https://github.com/thebabyhippo303/eye-of-providence) with configurable internal resolution scaling, VSync, fullscreen, performance overlay (`F3`), and in-game menu (`F1`).
 - **Saves & save states:** Memory card saves (with realistic EXI transfer timing in `Kami-No-Shinden 5edcd97`) and full-state save/load (`F5` / `F7` and `F1` menu).
 - **HD texture packs:** Load custom texture packs directly through the launcher.
