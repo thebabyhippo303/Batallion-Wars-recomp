@@ -1,0 +1,26 @@
+{
+  "title": "Battalion Wars",
+  "slug": "battalion-wars-g8we01",
+  "version": "0.1.0",
+  "android_package": "org.nimbusrecomp.battalionwars",
+  "games": [
+    {
+      "id": "G8WE01",
+      "title": "Battalion Wars",
+      "console": "gc",
+      "main_dol_sha256": "aa98adcb0eb7528eda38bde668a649cf1a652aa608fafe8e847c6a055387ce56",
+      "target_fps": 0,
+      "idle": "",
+      "lift": {
+        "folder": "lift",
+        "options": [
+          "--pipeline",
+          "chain",
+          "--opt",
+          "O2"
+        ],
+        "disc_files": []
+      }
+    }
+  ]
+}

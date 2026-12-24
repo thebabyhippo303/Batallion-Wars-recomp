@@ -1,31 +1,39 @@
 # Provenance
 
-Everything in this repository is GPL-3.0-only unless a file says otherwise.
+## Game input (not in this repository)
 
-## Started from
+- Battalion Wars, GameCube `G8WE01`, SHA-256 of `main.dol`: `aa98adcb0eb7528eda38bde668a649cf1a652aa608fafe8e847c6a055387ce56`
 
-- **Power Rangers: Dino Thunder GameCube port** (same owner, GPL-3.0-only)
-  at `69f0acf`: the host (`host/`), scripts, launcher, tests and build files,
-  renamed (`bw-gc`, `BW_*` switches) and adapted to this game (disc ID,
-  `main.dol` digest). Its own provenance carries over with the files: it
-  started from the Yu-Gi-Oh! The Falsebound Kingdom port
-  (https://github.com/thebabyhippo303/Yu-Gi-Oh-The-Falsebound-Kingdom-Timed-Bring-Up
-  at `c73687c`), which started from the Harvest Moon: A Wonderful Life port,
-  which started from the
-  Super Mario Sunshine port, which started from the Beyblade VForce port
-  (Hashi components in `third_party/hashi`, the DejaVu font for the
-  IPL ROM font).
-- Not used: any decompilation of this game.
+`build.py` checks the game ID and `main.dol` before it uses a disc.
 
-- **Lifter:** the public Nimbus Lifter at commit `70c9e2c` (pinned in
-  `scripts/make_core.sh`). It has the `known_stops` profile option inside it;
-  until 2026-12-19 this port carried that option as a patch to a private copy
-  of Kit 07 (`c88fc71`).
+## Finished programs, version 0.1.0
 
-## Hashi
+| System | File | SHA-256 |
+| :--- | :--- | :--- |
+| Linux x86-64 | `battalion-wars-g8we01-linux-x86_64.run` | `d9be495fd87ec6f2db8db68eeb295a7cbbc0c198a6d98c3a1fe8e74b5383b1b6` |
+| Windows x64 | `battalion-wars-g8we01-windows-x86_64.exe` | `7cc2d17adee1e6b7d0c6d854afcb9830207cfaf5534e0226584946f1fd47a6ea` |
+| Android arm64 | `battalion-wars-g8we01-android-arm64.apk` | `799a6c1dd87ebf5845788eec49893a3228b4b1ba67205708fae2091dbebf3d9e` |
 
-`third_party/hashi` holds Hashi components (`gc-dev`: memory card, DTK, SRAM;
-`gc-cheats`). Upstream, https://github.com/thebabyhippo303/hashi-lib, is now
-licensed GPL-3.0 (its `LICENSE` at `5759a7031c9cbeef36b8af0333ca1bca4ca06981`,
-copied to `third_party/hashi/LICENSE`); its source files still carry the MIT SPDX
-header they had, as the copies here do.
+These record how the programs were made. They don't say how far the game has been played.
+
+## Parts fetched when building
+
+| Part | Source | Revision |
+| :--- | :--- | :--- |
+| Host | https://github.com/thebabyhippo303/Kami-No-Shinden | `5edcd97a8040bb4d02544514998df20b15785244` |
+| Renderer | https://github.com/thebabyhippo303/eye-of-providence | `v0.1.21` |
+| Lifter | https://github.com/thebabyhippo303/Nimbus-Lifter | `3afce85e80091062fe991789825548c9d95c1408` |
+| SDL 3.4.10 | https://github.com/libsdl-org/SDL | `12b34280415ec8418c864408b93d008a20a6530687ee613d60bfbd20411f2785` (archive SHA-256) |
+
+## Third-party files in this repository
+
+| File | What it is | License |
+| :--- | :--- | :--- |
+| `launcher/src/stb_truetype.h` | Font drawing, by Sean Barrett | MIT or Unlicense |
+| `launcher/src/tnrp_fonts.inc` | The Lato font, by Łukasz Dziedzic | OFL-1.1 |
+| `launcher/import/src/launcher/vendor/zstd` | zstd, for compressed discs and the program's own package, by Meta Platforms, Inc. and affiliates | BSD-3-Clause |
+| `launcher/import/src/launcher/vendor/lzma` | LZMA SDK, for 7z archives and compressed discs, by Igor Pavlov | LZMA-SDK-9.22 |
+| `launcher/import/src/launcher/vendor/bzip2` | bzip2, for compressed discs, by Julian R Seward | bzip2-1.0.6 |
+| `launcher/import/src/third_party/unrar` | UnRAR 7.3.2, opens RAR archives. It may not be used to make a RAR archiver, by Alexander Roshal | LicenseRef-UnRAR |
+
+The icons are drawn by a program from the game's name and code. They contain no game art.
