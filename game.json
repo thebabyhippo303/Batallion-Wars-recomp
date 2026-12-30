@@ -1,7 +1,7 @@
 {
   "title": "Battalion Wars",
   "slug": "battalion-wars-g8we01",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "android_package": "org.nimbusrecomp.battalionwars",
   "games": [
     {
