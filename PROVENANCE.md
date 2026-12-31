@@ -6,13 +6,13 @@
 
 `build.py` checks the game ID and `main.dol` before it uses a disc.
 
-## Finished programs, version 0.1.3
+## Finished programs, version 0.1.4
 
 | System | File | SHA-256 |
 | :--- | :--- | :--- |
-| Linux x86-64 | `battalion-wars-g8we01-linux-x86_64.run` | `454b6410790f4d6a8ee92ed6f5ee7df68fa01df2d360bc65e4caa2b9023b901b` |
-| Windows x64 | `battalion-wars-g8we01-windows-x86_64.exe` | `497f95eca281f8524a049f364635081574ffeec0c118f0110eb28ee69496fd05` |
-| Android arm64 | `battalion-wars-g8we01-android-arm64.apk` | `c059e92fe2495151afb705b746831fb0a26580acbe971fb197964d0ba30d8b5c` |
+| Linux x86-64 | `battalion-wars-g8we01-linux-x86_64.run` | `dfdaf4bdc9563dab554c9bae609098465a7fac858055df8791fe0375bd66f37b` |
+| Windows x64 | `battalion-wars-g8we01-windows-x86_64.exe` | `ebde1560cda4671fb0a02c89b70ae3428ce0ac2d2f3edad599cbea1f4284aadf` |
+| Android arm64 | `battalion-wars-g8we01-android-arm64.apk` | `d666ec92cfdf5de5c3449db447c34643c00f06c1f89de90b473a1213c135483d` |
 
 These record how the programs were made. They don't say how far the game has been played.
 
@@ -20,8 +20,8 @@ These record how the programs were made. They don't say how far the game has bee
 
 | Part | Source | Revision |
 | :--- | :--- | :--- |
-| Host | https://github.com/thebabyhippo303/Kami-No-Shinden | `5edcd97a8040bb4d02544514998df20b15785244` |
-| Renderer | https://github.com/thebabyhippo303/eye-of-providence | `v0.1.24` |
+| Host | https://github.com/thebabyhippo303/Kami-No-Shinden | `6d4b5437bf5b5f779dc0931b54af9e8170af176b` |
+| Renderer | https://github.com/thebabyhippo303/eye-of-providence | `v0.1.26` |
 | Lifter | https://github.com/thebabyhippo303/Nimbus-Lifter | `66c75eb4c045be1be1324e05ce33ac24fa9ce8c0` |
 | SDL 3.4.10 | https://github.com/libsdl-org/SDL | `12b34280415ec8418c864408b93d008a20a6530687ee613d60bfbd20411f2785` (archive SHA-256) |
 
